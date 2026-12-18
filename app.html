@@ -139,17 +139,9 @@
     <div class="modal-caja ancha juego-caja" id="juego-caja"></div>
   </div>
 
-  <div id="modal" class="modal" hidden>
-    <div class="modal-caja">
-      <img id="modal-img" class="modal-img" alt="">
-      <h3 id="modal-titulo"></h3>
-      <p id="modal-info"></p>
-      <div class="botones">
-        <button id="modal-pegar">Pegar en el álbum</button>
-        <button id="modal-ir">Ver en el álbum</button>
-        <button id="modal-cerrar" class="secundario">Cerrar</button>
-      </div>
-    </div>
+  <!-- Ficha del robot: carta, nivel, estadisticas, energia, poder y mejoras (la dibuja js/ficha.js) -->
+  <div id="modal" class="modal ficha-fondo" role="dialog" aria-modal="true" hidden>
+    <div class="modal-caja ficha" id="ficha"></div>
   </div>
 
   <script type="module" src="js/app.js"></script>
