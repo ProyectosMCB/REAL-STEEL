@@ -4,6 +4,7 @@
 import { supabase } from './supabase.js'
 import { estado, rutaCarta, cargarInventario } from './estado.js'
 import { aviso } from './ui.js'
+import { abrirFicha, claseNivel } from './ficha.js'
 
 export const TOTAL = 90
 const rango = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
@@ -119,8 +120,11 @@ export function renderAlbum(direccion) {
       if (id === recien) slot.classList.add('recien')
       const img = el('img'); img.loading = 'lazy'; img.src = rutaCarta(carta.archivo); img.alt = carta.nombre
       slot.appendChild(img)
+      // nivel del robot (promedio de sus estadisticas), con el color que le toca
+      const r = estado.robots.get(id)
+      if (r) slot.appendChild(el('span', `nv-chip ${claseNivel(r.nivel)}${r.maximo ? ' max' : ''}`, `${r.maximo ? '★' : ''}${r.nivel}`))
       slot.classList.add('ampliable')
-      slot.onclick = () => verDeCerca(carta, inv)
+      slot.onclick = () => abrirFicha(carta, inv)
     } else if (tiene && carta) {
       slot.classList.add('listo')
       const img = el('img', 'fantasma'); img.loading = 'lazy'; img.src = rutaCarta(carta.archivo); img.alt = carta.nombre
@@ -148,14 +152,5 @@ export function renderAlbum(direccion) {
   })
 }
 
-// Al tocar una carta pegada se ve en grande (usa la misma ventana que "Mis figuras")
-function verDeCerca(c, inv) {
-  const $m = (id) => document.getElementById(id)
-  $m('modal-img').src = rutaCarta(c.archivo)
-  $m('modal-img').classList.add('grande')
-  $m('modal-titulo').textContent = `#${c.id} · ${c.nombre}`
-  $m('modal-info').textContent = `${etiquetaDe(c.id)} · Tienes ${inv?.cantidad ?? 1}`
-  $m('modal-pegar').hidden = true
-  $m('modal-ir').hidden = true
-  $m('modal').hidden = false
-}
+// Cuando se mejora un robot, se actualiza el numero de nivel que se ve sobre la carta
+document.addEventListener('robots-cambio', () => renderAlbum())
