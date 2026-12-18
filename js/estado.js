@@ -5,6 +5,7 @@ export const estado = {
   jugador: null,
   cartas: [],               // catalogo (solo activas)
   inventario: new Map(),    // carta_id -> { cantidad, pegada }
+  robots: new Map(),        // carta_id -> estadisticas, nivel, energia y precios del robot (script 24)
   config: {}
 }
 
@@ -50,4 +51,20 @@ export function pintarSaldo() {
   $('saldo-creditos').textContent = j.creditos
   $('saldo-monedas').textContent = j.monedas
   $('avatar').textContent = (j.nombre || '?').trim().charAt(0).toUpperCase()
+}
+
+// Estadisticas de todos mis robots. Si el script 24 aun no se ejecuto, la app sigue funcionando sin ellas.
+export async function cargarRobots() {
+  const { data, error } = await supabase.rpc('ver_robots')
+  if (error) { console.warn('Robots:', error.message); return false }
+  estado.robots = new Map(data.map((r) => [r.carta_id, r]))
+  return true
+}
+
+// Un solo robot, fresco desde el servidor
+export async function cargarRobot(id) {
+  const { data, error } = await supabase.rpc('ver_robot', { p_carta: id })
+  if (error || !data) return null
+  estado.robots.set(id, data)
+  return data
 }
