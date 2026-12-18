@@ -1,6 +1,7 @@
 // FIGURAS: las cartas que ya tienes (para ver, pegar y, despues, intercambiar)
 import { estado, rutaCarta } from './estado.js'
-import { pegarConAnimacion, irACarta, etiquetaDe } from './album.js'
+import { pegarConAnimacion, irACarta } from './album.js'
+import { abrirFicha, cerrarFicha } from './ficha.js'
 import { mostrarVista, subAlbum } from './nav.js'
 
 const $ = (id) => document.getElementById(id)
@@ -12,12 +13,8 @@ function el(tag, clase, texto) {
   return e
 }
 
-export function iniciarFiguras() {
-  $('modal-cerrar').onclick = cerrar
-  $('modal').onclick = (e) => { if (e.target.id === 'modal') cerrar() }
-}
-
-function cerrar() { $('modal').hidden = true }
+// (la ventana de la carta ahora vive en js/ficha.js; se deja esta funcion para no tocar app.js)
+export function iniciarFiguras() {}
 
 export function renderFiguras() {
   const cont = $('figuras')
@@ -67,22 +64,9 @@ export function renderFiguras() {
 
 function abrirDetalle(c) {
   const inv = estado.inventario.get(c.id)
-  $('modal-img').src = rutaCarta(c.archivo)
-  $('modal-img').classList.remove('grande')
-  $('modal-titulo').textContent = `#${c.id} · ${c.nombre}`
-  const rep = inv.cantidad - 1
-  $('modal-info').textContent =
-    `${etiquetaDe(c.id)} · Tienes ${inv.cantidad}` +
-    (inv.pegada ? ' · Ya está en tu álbum' : ' · Aún no la pegas') +
-    (rep > 0 ? ` · Repetidas: ${rep}` : '')
-
-  const pegar = $('modal-pegar')
-  pegar.hidden = inv.pegada
-  pegar.onclick = async () => { cerrar(); mostrarVista('album'); subAlbum('hojas'); await pegarConAnimacion(c.id) }
-
-  const ir = $('modal-ir')
-  ir.hidden = !inv.pegada
-  ir.onclick = () => { cerrar(); mostrarVista('album'); subAlbum('hojas'); irACarta(c.id) }
-
-  $('modal').hidden = false
+  const ir = () => { cerrarFicha(); mostrarVista('album'); subAlbum('hojas') }
+  abrirFicha(c, inv, {
+    pegar: inv.pegada ? null : async () => { ir(); await pegarConAnimacion(c.id) },
+    ir: inv.pegada ? () => { ir(); irACarta(c.id) } : null
+  })
 }
