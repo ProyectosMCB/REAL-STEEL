@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js'
-import { cargarConfig, cargarCartas, cargarJugador, cargarInventario } from './estado.js'
+import { cargarConfig, cargarCartas, cargarJugador, cargarInventario, cargarRobots } from './estado.js'
 import { iniciarSobres } from './sobres.js'
 import { iniciarPopup } from './popup.js'
 import { renderAlbum } from './album.js'
@@ -24,6 +24,7 @@ if (!session) {
     await cargarCartas()
     await cargarJugador()
     await cargarInventario()
+    await cargarRobots()
   } catch (e) {
     // Lo mas comun: el proyecto de Supabase (plan gratis) se pauso por una semana sin uso
     document.querySelector('main').innerHTML =
@@ -52,6 +53,8 @@ if (!session) {
   refrescar()
   // cada vez que cambia algo (sobre abierto, carta pegada, compra) se redibuja todo
   document.addEventListener('inventario-cambio', refrescar)
+  // al llegar cartas nuevas se traen sus estadisticas y se redibuja el album
+  document.addEventListener('inventario-cambio', () => cargarRobots().then(() => renderAlbum()))
 
   document.querySelectorAll('.menu button').forEach((b) => {
     b.onclick = () => mostrarVista(b.dataset.vista)
