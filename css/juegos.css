@@ -221,3 +221,60 @@ button.juego:disabled { box-shadow: 0 4px 0 #08111f; }
 .dados-caja .botones { width: 100%; max-width: 360px; }
 .duelos .nota.error { color: var(--error); }
 @media (prefers-reduced-motion: reduce) { .c4-celda.ult, .dados-dado { animation: none; } }
+
+/* --- Batalla de robots --- */
+.rb-caja { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.rb-lado { margin: 6px 0 0; font: normal 400 1rem var(--titulo); color: var(--acento); align-self: flex-start; }
+.rb-equipo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 380px; }
+
+/* elegir los 2 robots */
+.rb-elegir { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; width: 100%; max-height: 52dvh; overflow-y: auto; padding: 4px; overscroll-behavior: contain; }
+.rb-tile { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 5px; border-radius: 12px; background: var(--panel-osc); border: 3px solid #ffffff1f; cursor: pointer; min-width: 0; }
+.rb-tile img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 8px; background: #0004; display: block; }
+.rb-tile.elegido { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento), 0 0 14px #ffc92899; }
+.rb-tile.sin-energia { opacity: .5; filter: grayscale(.7); }
+.rb-tile .rb-nombre { font: normal 400 .78rem var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.rb-tile .rb-stats { color: var(--suave); font-weight: 800; font-size: .62rem; text-align: center; white-space: nowrap; }
+.rb-img { position: relative; }
+.rb-nivel { position: absolute; bottom: 4px; left: 4px; min-width: 1.9em; text-align: center; padding: 1px 5px; border-radius: 7px; font: normal 400 .8rem/1.25 var(--titulo); color: var(--nv); background: #000c; border: 2px solid var(--nv); }
+.rb-nivel.max { background: linear-gradient(#fff6c0, #ffc928); color: #4a2f00; border-color: #fff; box-shadow: 0 0 8px #ffc928; }
+.rb-ener { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 7px; font: 800 .7rem/1.3 var(--cuerpo); background: #000c; color: #ffe46b; }
+.rb-poder-ico { position: absolute; left: 4px; top: 4px; font-size: 1rem; filter: drop-shadow(0 0 4px #b05cf0); }
+
+/* robots en combate */
+.rb-robot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 6px; border-radius: 14px; background: var(--panel-osc); border: 3px solid var(--nv, #ffffff33); min-width: 0; }
+.rb-robot img { width: 58%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 8px; background: #0004; display: block; }
+.rb-robot .rb-nombre { font: normal 400 .9rem var(--titulo); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-robot .rb-stats { color: var(--suave); font-weight: 800; font-size: .66rem; }
+.rb-robot.tocable { cursor: pointer; }
+.rb-robot.tocable:hover { box-shadow: 0 0 0 2px #ffffff88; }
+.rb-robot.sel { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento), 0 0 16px #ffc92899; animation: late 1.2s infinite; }
+.rb-robot.ko { opacity: .45; filter: grayscale(1); }
+.rb-robot.herido { animation: rb-golpe .5s; }
+@keyframes rb-golpe { 20% { transform: translateX(-6px); background: #7a1f1f; } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.rb-ko { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); font: normal 400 1.6rem var(--titulo); color: #ff7b7b; text-shadow: 0 2px 0 #000; }
+.rb-hp { width: 100%; height: 12px; border-radius: 99px; background: #000a; overflow: hidden; border: 2px solid #ffffff14; }
+.rb-hp i { display: block; height: 100%; background: linear-gradient(#ffffff55, #00000033), var(--verde); transition: width .4s; }
+.rb-hp.medio i { background: linear-gradient(#ffffff55, #00000033), #ffd93b; }
+.rb-hp.bajo i { background: linear-gradient(#ffffff55, #00000033), #ff5a5a; }
+.rb-hp-txt { color: var(--suave); font-weight: 800; font-size: .7rem; }
+.rb-insignias { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; min-height: 1.2rem; }
+.rb-ins { font: 800 .62rem/1.4 var(--cuerpo); padding: 0 5px; border-radius: 99px; background: #ffffff1a; white-space: nowrap; }
+.rb-ins.poder { background: #b05cf055; }
+
+/* registro y acciones */
+.rb-registro { width: 100%; max-width: 380px; padding: 8px 10px; border-radius: 12px; background: #0008; border: 2px solid #ffffff14; }
+.rb-registro p { margin: 2px 0; font-weight: 800; font-size: .82rem; text-align: left; }
+.rb-acciones { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 8px; align-items: center; margin-bottom: 8px; }
+.rb-botones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.rb-botones button { padding: 9px 4px; font-size: .78rem; line-height: 1.15; white-space: normal; }
+.rb-botones button.sel { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento); }
+.rb-acciones .grande { width: 100%; white-space: normal; }
+
+/* colores del nivel (los mismos que en la ficha del robot) */
+.rb-tile.nv-rojo, .rb-robot.nv-rojo { --nv: #ff5a5a; }
+.rb-tile.nv-naranja, .rb-robot.nv-naranja { --nv: #ff9a2e; }
+.rb-tile.nv-amarillo, .rb-robot.nv-amarillo { --nv: #ffd93b; }
+.rb-tile.nv-verde, .rb-robot.nv-verde { --nv: #3fd77a; }
+.rb-tile.nv-celeste, .rb-robot.nv-celeste { --nv: #37d5ff; }
+.rb-tile.nv-dorado, .rb-robot.nv-dorado { --nv: #ffc928; }
