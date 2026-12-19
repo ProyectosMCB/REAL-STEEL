@@ -471,9 +471,7 @@ body.sin-scroll { overflow: hidden; }
 .mejora-monedas { border-color: #ffc92855; }
 .ficha .mejora-titulo { font: normal 400 .9rem var(--titulo); }
 .ficha .mejora-sub { color: var(--suave); font-weight: 800; font-size: .72rem; margin-top: -4px; }
-.mejora-ops { display: flex; flex-direction: column; gap: 5px; }
-.ficha button.opcion { width: 100%; padding: 8px 4px; font-size: .78rem; border-radius: 10px; background: var(--panel); color: var(--suave); border: 2px solid var(--borde); box-shadow: none; text-shadow: none; }
-.ficha button.opcion.activa { background: linear-gradient(#5fe3ff, #14b4e0); color: #03212c; border-color: #5fe3ff; }
+.ficha .mejora-azar { color: var(--suave); font-weight: 800; font-size: .72rem; line-height: 1.25; }
 .ficha button.activar { width: 100%; margin-top: 2px; padding: 10px 4px; font-size: .95rem; }
 .ficha .mejora-falta { color: var(--error); font-weight: 800; text-align: center; font-size: .72rem; }
 
