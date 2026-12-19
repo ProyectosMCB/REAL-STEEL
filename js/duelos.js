@@ -1,15 +1,17 @@
-// DUELOS con tus amigos: juegos por turnos (Conecta 4, Memoria, Dados y Batalla naval) con apuesta de monedas y creditos.
+// DUELOS con tus amigos: juegos por turnos (Conecta 4, Memoria, Dados, Batalla naval y Batalla de robots) con apuesta de monedas y creditos.
 // Todo lo decide el servidor (database/17_duelos.sql): esta pantalla solo muestra el tablero y manda la jugada.
 // Vive dentro de Amigos > Duelos. Mientras esta abierta pregunta al servidor cada 2-5 segundos.
 import { supabase } from './supabase.js'
-import { estado, rutaCarta, cargarJugador, reloj, ahora } from './estado.js'
+import { estado, rutaCarta, cargarJugador, cargarRobots, reloj, ahora } from './estado.js'
 import { el, ico, aviso, monto, cuentaAtras } from './ui.js'
+import { claseNivel } from './ficha.js'
 
 const JUEGOS = {
   conecta4: { emoji: '🔴', nombre: 'Conecta 4', desc: () => 'Junta 4 fichas en línea antes que tu rival.' },
   memoria:  { emoji: '🧠', nombre: 'Memoria de cartas', desc: () => '8 parejas de cartas. Si aciertas sigues jugando; gana quien junte más.' },
   dados:    { emoji: '🎲', nombre: 'Dados', desc: (cfg) => `Tira y acumula puntos. Si sale un 1 los pierdes. Gana quien llegue a ${cfg?.meta_dados ?? 50}.` },
-  naval:    { emoji: '🚢', nombre: 'Batalla naval', desc: () => 'Coloca tu flota en secreto y hunde los barcos de tu rival antes de que hunda los tuyos.' }
+  naval:    { emoji: '🚢', nombre: 'Batalla naval', desc: () => 'Coloca tu flota en secreto y hunde los barcos de tu rival antes de que hunda los tuyos.' },
+  robots:   { emoji: '🤖', nombre: 'Batalla de robots', desc: () => 'Elige 2 robots y peleen por turnos con sus estadísticas y poderes. Cada robot gasta 1 ⚡ de energía.' }
 }
 const N = 7                            // Batalla naval: tablero de 7x7
 const FLOTA = [4, 3, 3, 2]             // largos de los 4 barcos
@@ -36,6 +38,8 @@ let barraActual = null                 // barra de turno de la partida que se es
 let col = null                         // Batalla naval: colocacion de la flota en curso
 let mira = -1                          // Batalla naval: casilla elegida para disparar
 let n = 0
+let rb = { id: null, ver: -1, sel: [], r: -1, acc: 0, o: -1 }   // Batalla de robots: robots elegidos y jugada en curso
+let hpPrev = null                      // Batalla de robots: vida anterior (para animar los golpes)
 
 export function iniciarDuelos() {
   setInterval(tick, 1000)
@@ -63,7 +67,7 @@ export function pendientesDuelos() {
   if (!a) return 0
   if (a.estado === 'pendiente') return a.soy_retador ? 0 : 1
   if (a.estado === 'jugando') {
-    if (a.tipo === 'naval' && a.pub?.fase === 'colocar') return a.pub.listo[a.yo - 1] ? 0 : 1
+    if ((a.tipo === 'naval' && a.pub?.fase === 'colocar') || (a.tipo === 'robots' && a.pub?.fase === 'elegir')) return a.pub.listo[a.yo - 1] ? 0 : 1
     return a.turno_mio ? 1 : 0
   }
   return 1
@@ -85,7 +89,11 @@ async function cargar() {
   if (nueva !== firma) {
     firma = nueva
     const clave = a ? `${a.id}:${a.estado}` : ''
-    if (clave !== claveEstado) { claveEstado = clave; cargarJugador() }   // la apuesta o el premio cambian el saldo
+    if (clave !== claveEstado) {
+      claveEstado = clave
+      cargarJugador()                                                      // la apuesta o el premio cambian el saldo
+      cargarRobots().then(() => { if (datos?.actual?.tipo === 'robots') pintar() })   // la energia de los robots cambia
+    }
     pintar()
     document.dispatchEvent(new Event('duelos-cambio'))
   }
@@ -170,7 +178,7 @@ function pintar() {
   raiz.replaceChildren()
   if (fallo) {
     const p = panel('Duelos')
-    p.appendChild(el('p', 'vacio', `No se pudo cargar los duelos: ${fallo}. ¿Ya ejecutaste los scripts 16, 17 y 20 en Supabase?`))
+    p.appendChild(el('p', 'vacio', `No se pudo cargar los duelos: ${fallo}. ¿Ya ejecutaste los scripts 16, 17, 20 y 25 en Supabase?`))
     raiz.appendChild(p)
     return
   }
@@ -245,10 +253,18 @@ function pintarLobby() {
       gana.replaceChildren('Si ganas te llevas: ', textoMontos(apuesta.monedas * 2, apuesta.creditos * 2))
     })
     q.appendChild(gana)
-    q.appendChild(boton(`Retar a ${nombreP}`, 'exito grande', async () => {
+    const retar = boton(`Retar a ${nombreP}`, 'exito grande', async () => {
       const r = await llamar('retar_duelo', { p_rival: rivalId, p_tipo: elegido, p_monedas: apuesta.monedas, p_creditos: apuesta.creditos })
       if (r) { aviso('¡Reto enviado! 🎯', 'ok'); elegido = null; await cargarJugador(); await cargar() }
-    }))
+    })
+    if (elegido === 'robots') {
+      const listos = [...estado.robots.values()].filter((r) => r.energia >= 1).length
+      q.appendChild(el('small', listos < 2 ? 'nota error' : 'nota', listos < 2
+        ? 'Necesitas al menos 2 robots con energía ⚡. Recárgalos en su ficha (Álbum o Figuras).'
+        : `Tienes ${listos} robots con energía listos para pelear.`))
+      retar.disabled = listos < 2
+    }
+    q.appendChild(retar)
     raiz.appendChild(q)
   }
 
@@ -356,11 +372,13 @@ function pintarPartida(a) {
   p.appendChild(cabJuego(a))
   barraActual = null
   if (!fin) {
-    const colocando = a.tipo === 'naval' && a.pub.fase === 'colocar'
+    const colocando = (a.tipo === 'naval' && a.pub.fase === 'colocar') || (a.tipo === 'robots' && a.pub.fase === 'elegir')
     const listo = colocando && a.pub.listo[a.yo - 1]
     const miTurno = colocando ? !listo : a.turno_mio
     const t = el('div', 'duelo-turno' + (miTurno ? ' mio' : ''))
-    const txt = el('strong', '', colocando ? (listo ? `Esperando a que ${nombreP} coloque su flota` : '¡Coloca tu flota!') : (a.turno_mio ? '¡Es tu turno!' : `Turno de ${nombreP}`))
+    const esperaTxt = a.tipo === 'robots' ? `Esperando a que ${nombreP} elija sus robots` : `Esperando a que ${nombreP} coloque su flota`
+    const pideTxt = a.tipo === 'robots' ? '¡Elige tus 2 robots!' : '¡Coloca tu flota!'
+    const txt = el('strong', '', colocando ? (listo ? esperaTxt : pideTxt) : (a.turno_mio ? '¡Es tu turno!' : `Turno de ${nombreP}`))
     const r = el('span', 'duelo-reloj')
     r.dataset.hasta = a.turno_vence
     r.textContent = cuentaAtras(a.turno_vence)
@@ -373,6 +391,7 @@ function pintarPartida(a) {
   const tablero = a.tipo === 'conecta4' ? tableroConecta4(a, puede)
     : a.tipo === 'memoria' ? tableroMemoria(a, puede)
     : a.tipo === 'naval' ? tableroNaval(a, puede, fin)
+    : a.tipo === 'robots' ? tableroRobots(a, puede, fin)
     : tableroDados(a, puede)
   p.appendChild(tablero)
 
@@ -727,5 +746,209 @@ function navalBatalla(a, puede, fin) {
 
   caja.appendChild(el('p', 'naval-tit', 'Tu flota'))
   caja.appendChild(mapaNaval({ barcos: a.mio, tiros: susTiros, ult: pub.ult_quien && pub.ult_quien !== a.yo ? pub.ult : -1 }))
+  return caja
+}
+
+
+// ----- BATALLA DE ROBOTS -----
+const EFECTOS = { quemar: ['🔥', 'quemado'], congelar: ['❄️', 'congelado'], debilitar: ['💢', 'debilitado'] }
+
+const cartaDe = (id) => estado.cartas.find((c) => c.id === id)
+
+function tableroRobots(a, puede, fin) {
+  if (rb.id !== a.id) rb = { id: a.id, ver: -1, sel: [], r: -1, acc: 0, o: -1 }
+  return a.pub.fase === 'elegir' ? robotsElegir(a) : robotsBatalla(a, puede, fin)
+}
+
+function miniStats(x) { return `❤️${x.salud} ⚔️${x.dano} 💨${x.velocidad} 🌀${x.agilidad}` }
+
+// Fase 1: elegir 2 robots en secreto
+function robotsElegir(a) {
+  const caja = el('div', 'rb-caja')
+  if (a.pub.listo[a.yo - 1]) {
+    caja.appendChild(el('small', 'nota', `Tu equipo está listo. Esperando a que ${nombreP} elija sus robots...`))
+    if (a.mio) {
+      const fila = el('div', 'rb-equipo')
+      a.mio.forEach((x) => fila.appendChild(tarjetaRobot(x, {})))
+      caja.appendChild(fila)
+    }
+    return caja
+  }
+  caja.appendChild(el('small', 'nota', 'Elige 2 robots en secreto. Cada uno que pelea gasta 1 ⚡ de energía.'))
+  const lista = [...estado.robots.values()].sort((x, y) => y.nivel - x.nivel || x.carta_id - y.carta_id)
+  if (!lista.length) caja.appendChild(el('p', 'vacio', 'Aún no tienes robots con estadísticas. ¿Ya ejecutaste el script 24?'))
+  const grid = el('div', 'rb-elegir')
+  for (const r of lista) {
+    const carta = cartaDe(r.carta_id)
+    if (!carta) continue
+    const sin = r.energia < 1
+    const t = el('div', `rb-tile ${claseNivel(r.nivel)}${rb.sel.includes(r.carta_id) ? ' elegido' : ''}${sin ? ' sin-energia' : ''}`)
+    const img = el('img'); img.src = rutaCarta(carta.archivo); img.alt = carta.nombre; img.loading = 'lazy'
+    const marco = el('div', 'rb-img')
+    marco.append(img,
+      el('span', `rb-nivel${r.maximo ? ' max' : ''}`, `${r.maximo ? '★' : ''}${r.nivel}`),
+      el('span', 'rb-ener', sin ? '⚡ 0' : `⚡ ${r.energia}`))
+    if (r.maximo) marco.appendChild(el('span', 'rb-poder-ico', '💥'))
+    t.append(marco, el('span', 'rb-nombre', carta.nombre), el('small', 'rb-stats', miniStats(r)))
+    t.onclick = () => {
+      if (sin) { aviso('Sin energía. Recárgala en su ficha (Álbum o Figuras).', 'error'); return }
+      const i = rb.sel.indexOf(r.carta_id)
+      if (i >= 0) rb.sel.splice(i, 1)
+      else if (rb.sel.length < 2) rb.sel.push(r.carta_id)
+      else rb.sel = [rb.sel[1], r.carta_id]
+      pintar()
+    }
+    grid.appendChild(t)
+  }
+  caja.appendChild(grid)
+  const ok = boton(rb.sel.length === 2 ? '¡Listo! Pelear con estos 2' : `Elige ${2 - rb.sel.length} más`, 'exito grande', async () => {
+    const r = await jugada(a, null, { robots: rb.sel })
+    if (r) cargarRobots()
+  })
+  ok.disabled = rb.sel.length !== 2
+  caja.appendChild(ok)
+  return caja
+}
+
+// una tarjeta de robot en combate
+function tarjetaRobot(x, { sel, alTocar, herido } = {}) {
+  const carta = cartaDe(x.id)
+  const vivo = x.hp === undefined || x.hp > 0
+  const t = el('div', `rb-robot ${claseNivel(x.nivel)}${vivo ? '' : ' ko'}${sel ? ' sel' : ''}${alTocar ? ' tocable' : ''}${herido ? ' herido' : ''}`)
+  const img = el('img'); img.alt = x.nombre ?? ''
+  if (carta) img.src = rutaCarta(carta.archivo)
+  t.append(img, el('span', 'rb-nombre', x.nombre ?? carta?.nombre ?? ''))
+  if (x.hp !== undefined) {
+    const pct = Math.max(0, Math.round((x.hp / x.hp_max) * 100))
+    const barra = el('div', 'rb-hp' + (pct <= 25 ? ' bajo' : pct <= 50 ? ' medio' : ''))
+    const rel = el('i'); rel.style.width = `${pct}%`
+    barra.appendChild(rel)
+    t.append(barra, el('small', 'rb-hp-txt', `${x.hp} / ${x.hp_max}`))
+    const ins = el('div', 'rb-insignias')
+    if (x.ef && x.ef_t > 0) { const [e, n] = EFECTOS[x.ef] ?? ['✨', x.ef]; ins.appendChild(el('span', 'rb-ins', `${e} ${n}`)) }
+    if (x.def) ins.appendChild(el('span', 'rb-ins', '🛡️ guardia'))
+    if (x.poder_ok && !x.poder_usado) ins.appendChild(el('span', 'rb-ins poder', '💥 poder'))
+    t.appendChild(ins)
+  } else {
+    t.appendChild(el('small', 'rb-stats', miniStats(x)))
+  }
+  if (!vivo) t.appendChild(el('span', 'rb-ko', 'KO'))
+  if (alTocar) t.onclick = alTocar
+  return t
+}
+
+function textoEvento(e, a) {
+  const eq = a.pub.eq
+  const rob = (q, r) => eq[q - 1]?.[r]
+  const nom = (q, r) => `${rob(q, r)?.nombre ?? 'Robot'}${q === a.yo ? '' : ' (rival)'}`
+  const A = nom(e.q, e.r)
+  const T = e.o !== undefined ? nom(3 - e.q, e.o) : ''
+  switch (e.t) {
+    case 'golpe': return `${A} golpea a ${T}: −${e.dano}`
+    case 'critico': return `¡Crítico! ${A} golpea a ${T}: −${e.dano}`
+    case 'esquiva': return `${T} esquiva el golpe de ${A}`
+    case 'poder': return `💥 ${A} usa ${rob(e.q, e.r)?.poder_nombre} contra ${T}: −${e.dano}${e.ef ? ` · ${EFECTOS[e.ef]?.[0] ?? ''} ${EFECTOS[e.ef]?.[1] ?? ''}` : ''}`
+    case 'defensa': return `🛡️ ${A} se pone en guardia`
+    case 'quema': return `🔥 ${nom(e.q, e.r)} sufre quemaduras: −${e.dano}`
+    case 'ko': return `💀 ${nom(e.q, e.r)} cae`
+    case 'pasa': return e.q === a.yo ? 'Pasaste el turno' : `${nombreP} pasó el turno`
+    default: return ''
+  }
+}
+
+// Fase 2: la pelea
+function robotsBatalla(a, puede, fin) {
+  const pub = a.pub
+  const mi = pub.eq[a.yo - 1]
+  const su = pub.eq[2 - a.yo]
+  if (rb.ver !== a.version) { rb.ver = a.version; rb.r = -1; rb.acc = 0; rb.o = -1 }
+
+  // que robots recibieron dano desde la ultima vez (para la animacion)
+  const hps = [...mi, ...su].map((x) => x.hp)
+  const prev = hpPrev && hpPrev.id === a.id ? hpPrev.hp : null
+  const herido = (i) => !!prev && hps[i] < prev[i]
+  hpPrev = { id: a.id, hp: hps }
+
+  const vivosSu = su.map((x, i) => (x.hp > 0 ? i : -1)).filter((i) => i >= 0)
+  const congelado = (x) => x.ef === 'congelar' && x.ef_t > 0
+  const puedeActuar = (x) => x.hp > 0 && !congelado(x)
+  const nadiePuede = puede && !mi.some(puedeActuar)
+  if (puede && vivosSu.length === 1 && rb.acc && rb.acc !== 3 && rb.o < 0) rb.o = vivosSu[0]
+
+  const caja = el('div', 'rb-caja')
+
+  // rival arriba
+  caja.appendChild(el('p', 'rb-lado', `Equipo de ${nombreP}`))
+  const filaSu = el('div', 'rb-equipo')
+  su.forEach((x, i) => {
+    const elegible = puede && (rb.acc === 1 || rb.acc === 2) && x.hp > 0
+    filaSu.appendChild(tarjetaRobot(x, {
+      sel: rb.o === i, herido: herido(2 + i),
+      alTocar: elegible ? () => { rb.o = i; pintar() } : null
+    }))
+  })
+  caja.appendChild(filaSu)
+
+  // mi equipo abajo
+  caja.appendChild(el('p', 'rb-lado', 'Tu equipo'))
+  const filaMi = el('div', 'rb-equipo')
+  mi.forEach((x, i) => {
+    filaMi.appendChild(tarjetaRobot(x, {
+      sel: rb.r === i, herido: herido(i),
+      alTocar: puede && x.hp > 0 ? () => {
+        if (congelado(x)) { aviso(`${x.nombre} está congelado este turno`, 'error'); return }
+        rb.r = i; rb.acc = 0; rb.o = -1; pintar()
+      } : null
+    }))
+  })
+  caja.appendChild(filaMi)
+
+  // lo que paso en la ultima jugada
+  const lineas = (pub.ev ?? []).map((e) => textoEvento(e, a)).filter(Boolean)
+  if (lineas.length) {
+    const reg = el('div', 'rb-registro')
+    lineas.forEach((t) => reg.appendChild(el('p', '', t)))
+    caja.appendChild(reg)
+  }
+
+  // acciones
+  if (!fin) {
+    const ac = el('div', 'rb-acciones')
+    if (!puede) {
+      ac.appendChild(el('small', 'nota', `${nombreP} está pensando...`))
+    } else if (nadiePuede) {
+      ac.appendChild(el('small', 'nota', 'Tus robots no pueden actuar este turno.'))
+      ac.appendChild(boton('Pasar turno', 'secundario', () => jugada(a, null, { acc: 0 })))
+    } else if (rb.r < 0) {
+      ac.appendChild(el('small', 'nota', '1️⃣ Toca uno de tus robots.'))
+    } else {
+      const x = mi[rb.r]
+      const bs = el('div', 'rb-botones')
+      const bAtk = el('button', 'chico' + (rb.acc === 1 ? ' sel' : ''), '⚔️ Atacar')
+      bAtk.onclick = () => { rb.acc = 1; rb.o = -1; pintar() }
+      const sinPoder = !x.poder_ok || x.poder_usado
+      const bPod = el('button', 'chico' + (rb.acc === 2 ? ' sel' : ''), x.poder_ok ? (x.poder_usado ? '💥 Poder usado' : `💥 ${x.poder_nombre}`) : '🔒 Poder (nivel máx)')
+      bPod.disabled = sinPoder
+      bPod.onclick = () => { rb.acc = 2; rb.o = -1; pintar() }
+      const bDef = el('button', 'chico' + (rb.acc === 3 ? ' sel' : ''), '🛡️ Defender')
+      bDef.onclick = () => { rb.acc = 3; rb.o = -1; pintar() }
+      bs.append(bAtk, bPod, bDef)
+      ac.appendChild(bs)
+
+      if (!rb.acc) ac.appendChild(el('small', 'nota', `2️⃣ Elige qué hará ${x.nombre}.`))
+      else if (rb.acc !== 3 && rb.o < 0) ac.appendChild(el('small', 'nota', '3️⃣ Toca al robot rival que será el objetivo.'))
+      else {
+        const txt = rb.acc === 3 ? `🛡️ ${x.nombre} se defiende`
+          : `${rb.acc === 2 ? '💥 Poder' : '⚔️ Ataque'}: ${x.nombre} → ${su[rb.o].nombre}`
+        ac.appendChild(boton(txt, 'exito grande', async () => {
+          const r = await jugada(a, null, { r: rb.r, acc: rb.acc, o: rb.acc === 3 ? 0 : rb.o })
+          if (r) { rb.r = -1; rb.acc = 0; rb.o = -1 }
+        }))
+      }
+    }
+    caja.appendChild(ac)
+  } else {
+    caja.appendChild(el('small', 'nota', `Duró ${pub.turnos} turnos.`))
+  }
   return caja
 }
