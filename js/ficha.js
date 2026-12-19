@@ -39,12 +39,11 @@ export function claseNivel(n) {
   return 'nv-rojo'
 }
 
-let actual = null   // { carta, inv, acciones, sel, ocupado, cargando, subieron }
+let actual = null   // { carta, inv, acciones, ocupado, cargando, subieron }
 
 export function abrirFicha(carta, inv, acciones = {}) {
   const sesion = {
     carta, inv, acciones,
-    sel: { creditos: 'a', monedas: 'a' },   // opcion elegida en cada mejora
     ocupado: false,
     cargando: !estado.robots.has(carta.id),
     subieron: null                           // estadisticas que acaban de subir (para animarlas)
@@ -217,7 +216,7 @@ function bloqueMejoras(r) {
     b.appendChild(el('p', 'ficha-nota', '🏆 Este robot llegó a su nivel máximo: ya no se puede mejorar.'))
     return b
   }
-  b.appendChild(el('p', 'ficha-nota', `Cada mejora da +2 puntos. Al llegar al promedio ${r.nivel_max} desbloquea su poder y +2 energías.`))
+  b.appendChild(el('p', 'ficha-nota', `Cada mejora da +2 puntos y el resultado sale al azar. Al llegar al promedio ${r.nivel_max} desbloquea su poder y +2 energías.`))
   const par = el('div', 'mejoras-par')
   par.append(panelMejora('creditos', r), panelMejora('monedas', r))
   b.appendChild(par)
@@ -229,13 +228,7 @@ function panelMejora(tipo, r) {
   const p = el('div', `mejora mejora-${tipo}`)
   p.append(el('strong', 'mejora-titulo', m.titulo), el('small', 'mejora-sub', `${m.a[1]} y ${m.b[1]}`))
 
-  const ops = el('div', 'mejora-ops')
-  for (const [clave, texto] of [['a', `+2 ${m.a[1]}`], ['b', `+2 ${m.b[1]}`], ['ambas', '+1 a cada una']]) {
-    const o = el('button', actual.sel[tipo] === clave ? 'opcion activa' : 'opcion', texto)
-    o.type = 'button'
-    o.onclick = () => { actual.sel[tipo] = clave; pintar() }
-    ops.appendChild(o)
-  }
+  p.appendChild(el('small', 'mejora-azar', `🎲 Al azar: +2 ${m.a[1]}, +2 ${m.b[1]} o +1 a cada una`))
 
   // si solo faltan 1 o 2 puntos para el maximo, el precio baja en proporcion (igual que en el servidor)
   const puntos = Math.min(2, r.faltan)
@@ -246,7 +239,7 @@ function panelMejora(tipo, r) {
   btn.disabled = actual.ocupado || saldo < costo
   btn.onclick = () => mejorar(tipo)
 
-  p.append(ops, btn)
+  p.appendChild(btn)
   if (saldo < costo) p.appendChild(el('small', 'mejora-falta', `Te faltan ${costo - saldo}`))
   return p
 }
@@ -258,7 +251,7 @@ async function mejorar(tipo) {
   const id = sesion.carta.id
   const antes = estado.robots.get(id)
   sesion.ocupado = true; pintar()
-  const { data, error } = await supabase.rpc('mejorar_robot', { p_carta: id, p_tipo: tipo, p_modo: sesion.sel[tipo] })
+  const { data, error } = await supabase.rpc('mejorar_robot', { p_carta: id, p_tipo: tipo })
   sesion.ocupado = false
   if (error) { aviso(error.message, 'error'); if (actual === sesion) pintar(); return }
 
@@ -267,7 +260,9 @@ async function mejorar(tipo) {
   estado.jugador.monedas = data.saldo_monedas
   pintarSaldo()
   sesion.subieron = new Set(STATS.map((s) => s.k).filter((k) => data.robot[k] > antes[k]))
-  aviso(data.llego_al_maximo ? '🏆 ¡Nivel máximo! Poder desbloqueado y +2 energías' : `✅ Robot mejorado (+${data.puntos} puntos)`, 'ok')
+  const m = MEJORAS[tipo]
+  const ganado = [data.gana_a > 0 ? `+${data.gana_a} ${m.a[1]}` : '', data.gana_b > 0 ? `+${data.gana_b} ${m.b[1]}` : ''].filter(Boolean).join(' y ')
+  aviso(data.llego_al_maximo ? `🏆 ¡Nivel máximo! (${ganado}) Poder desbloqueado y +2 energías` : `🎲 Salió ${ganado}`, 'ok')
   document.dispatchEvent(new Event('robots-cambio'))
   if (actual === sesion) pintar()
 }
