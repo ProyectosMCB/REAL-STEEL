@@ -141,15 +141,16 @@ function bloqueArriba(carta, r) {
 function bloqueStats(r) {
   const b = el('div', 'ficha-bloque')
   b.appendChild(el('h4', '', 'Estadísticas'))
+  // las barras se miden contra 100, o contra la estadistica mas alta si algun robot pasa de 100
+  const escala = Math.max(100, ...STATS.map((s) => r[s.k]))
   for (const s of STATS) {
     const val = r[s.k]
-    const base = r.base[s.k]
-    const mej = Math.max(0, Math.min(val - base, 100 - base))
+    const base = Math.min(r.base[s.k], val)
     const fila = el('div', `stat-fila ${claseNivel(val)}`)
     if (actual.subieron?.has(s.k)) fila.classList.add('subio')
     const barra = el('div', 'stat-barra')
-    const a = el('i', 'rel-base'); a.style.width = `${Math.min(100, base)}%`
-    const m = el('i', 'rel-mej'); m.style.width = `${mej}%`
+    const a = el('i', 'rel-base'); a.style.width = `${(base / escala) * 100}%`
+    const m = el('i', 'rel-mej'); m.style.width = `${((val - base) / escala) * 100}%`
     barra.append(a, m)
     const num = el('b', 'stat-num', String(val))
     if (val > base) num.appendChild(el('small', '', `+${val - base}`))
@@ -216,7 +217,7 @@ function bloqueMejoras(r) {
     b.appendChild(el('p', 'ficha-nota', '🏆 Este robot llegó a su nivel máximo: ya no se puede mejorar.'))
     return b
   }
-  b.appendChild(el('p', 'ficha-nota', `Cada mejora da +2 puntos y el resultado sale al azar. Al llegar al promedio ${r.nivel_max} desbloquea su poder y +2 energías.`))
+  b.appendChild(el('p', 'ficha-nota', `Cada mejora da +2 puntos y el resultado sale al azar. Al llegar al nivel ${r.nivel_max} desbloquea su poder y +2 energías.`))
   const par = el('div', 'mejoras-par')
   par.append(panelMejora('creditos', r), panelMejora('monedas', r))
   b.appendChild(par)
