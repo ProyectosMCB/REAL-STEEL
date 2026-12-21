@@ -278,3 +278,44 @@ button.juego:disabled { box-shadow: 0 4px 0 #08111f; }
 .rb-tile.nv-verde, .rb-robot.nv-verde { --nv: #3fd77a; }
 .rb-tile.nv-celeste, .rb-robot.nv-celeste { --nv: #37d5ff; }
 .rb-tile.nv-dorado, .rb-robot.nv-dorado { --nv: #ffc928; }
+/* ===== v8: PULIDO VISUAL de minijuegos y duelos ===== */
+button.juego { border: 1px solid #3a6a9c77; background: linear-gradient(#17294a, #0c172b); box-shadow: var(--brillo), 0 4px 0 #050a14, 0 8px 14px #0006; text-transform: none; letter-spacing: .02em; }
+button.juego b { font: normal 700 .85rem var(--titulo); letter-spacing: .06em; text-transform: uppercase; }
+button.juego:hover:not(:disabled) { border-color: var(--acento); box-shadow: var(--brillo), 0 4px 0 #050a14, 0 0 18px #2ad0f544; }
+.juego-cab strong { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 1.05rem; color: var(--acento-luz); text-shadow: 0 0 14px #2ad0f566; }
+.juego-barra { background: linear-gradient(#050a14, #0b1527); border: 1px solid #5f8fc033; font-size: .9rem; }
+.juego-puntaje, .calc-texto { font-weight: 900; text-shadow: 0 0 18px #2ad0f588, 0 3px 0 #04384a; }
+.atr-tiempo { border: 1px solid #ffffff14; }
+.atr-tiempo-relleno { box-shadow: 0 0 10px #2ad0f5aa; }
+.atr-hueco { border-color: #3a6a9c; }
+.mem-cara { border: 1px solid #ffffff22; }
+.juego-confirma-caja { border-color: var(--acento); box-shadow: 0 0 30px #2ad0f533; }
+
+/* lista de duelos */
+.duelo-juego { border: 1px solid #3a6a9c77; background: linear-gradient(#17294a, #0c172b); box-shadow: var(--brillo), 0 4px 0 #050a14; transition: border-color .15s, transform .1s; }
+.duelo-juego:hover { border-color: var(--acento); }
+.duelo-juego:active { transform: translateY(2px); }
+.duelo-juego strong { font-weight: 700; letter-spacing: .05em; font-size: 1rem; }
+.duelo-juego.elegido { border: 2px solid var(--acento); box-shadow: var(--brillo), 0 4px 0 var(--acento-sombra), 0 0 20px #2ad0f544; }
+.duelo-cab-txt strong { font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 1.1rem; color: var(--acento-luz); text-shadow: 0 0 14px #2ad0f566; }
+.duelo-turno { background: linear-gradient(#050a14, #0b1527); border: 1px solid #5f8fc044; }
+.duelo-turno.mio { border-color: var(--verde); background: linear-gradient(90deg, #3fd77a2a, #0b1527); }
+.duelo-banner { background: linear-gradient(#0f1f38, #091220); border: 2px solid #5f8fc044; }
+.duelo-banner strong { font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.duelo-banner.gane { background: linear-gradient(135deg, #ffc92838, #091220); }
+
+/* batalla de robots */
+.rb-lado { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: .8rem; display: flex; align-items: center; gap: 8px; width: 100%; }
+.rb-lado::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #5f8fc055, transparent); }
+.rb-tile { border: 2px solid #3a6a9c44; background: linear-gradient(#0f1f38, #091220); transition: transform .12s, border-color .15s; }
+.rb-tile:hover:not(.sin-energia) { transform: translateY(-2px); border-color: #5f8fc0; }
+.rb-tile.elegido { border-color: var(--acento); }
+.rb-robot { border: 2px solid var(--nv, #3a6a9c88); background: linear-gradient(#0f1f38, #091220); box-shadow: var(--brillo), 0 0 14px color-mix(in srgb, var(--nv, transparent) 30%, transparent); }
+.rb-hp { height: 13px; background: linear-gradient(#050a14, #0b1527); border: 1px solid #ffffff1a; }
+.rb-hp i { box-shadow: 0 0 8px #3fd77a99; }
+.rb-hp.medio i { box-shadow: 0 0 8px #ffd93b99; }
+.rb-hp.bajo i { box-shadow: 0 0 8px #ff5a5a99; }
+.rb-registro { background: linear-gradient(#050a14, #0b1527); border: 1px solid #5f8fc033; }
+.rb-registro p { font-weight: 700; }
+.rb-botones button { letter-spacing: .03em; font-size: .72rem; }
+.rb-ins { border: 1px solid #ffffff1a; }
